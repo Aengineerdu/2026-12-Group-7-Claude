@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credits &amp; Provenance - Hughes-7 Warehouse Phasing (Student Project, Not Reality)</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <span class="brand">Hughes-7 Warehouse Phasing</span>
+  <a href="index.html">Welcome</a>
+  <a href="simulator.html">Simulator</a>
+  <a href="methodology.html">Methodology &amp; Validation</a>
+  <a href="credits.html" aria-current="page">Credits &amp; Provenance</a>
+</nav>
+
+<main class="page">
+  <div class="notice" role="note"><strong>Undergraduate Student Project - NOT Reality.</strong> Academic exercise only. No PII was supplied, available or used.</div>
+  <h1>Credits &amp; Provenance</h1>
+
+  <h2>Project roles and human-AI division of labour</h2>
+  <table>
+    <tr><th>Role</th><th>Who</th><th>Contribution</th></tr>
+    <tr><td>Concept &amp; faculty direction</td><td>Drexel University, Faculty Consultant</td><td>Chose the simulations, alternatives, evaluation criteria, default weights and adjustable parameters; reviewed scope and results; holds editorial judgment.</td></tr>
+    <tr><td>Source design proposal</td><td>Design Team Group 7 (team name only)</td><td>Site layout, traffic, structural, stormwater and financial analyses that this site models.</td></tr>
+    <tr><td>Simulation modeling, UI &amp; code</td><td>Claude Code (model ID <code>claude-opus-5-5</code>), an AI system by Anthropic</td><td>Drafted the scope, financial and traffic models, all pages and code; reproduced report values; ran the self-check. Built 2026-12-17.</td></tr>
+  </table>
+  <p>AI-generated content was directed and reviewed by a human. Errors in modeling remain possible; see <a href="methodology.html">Methodology &amp; Validation</a>.</p>
+
+  <h2>License, copyright and privacy</h2>
+  <p>Code: MIT License, Copyright (c) 2026 Drexel University. See <a href="LICENSE">LICENSE</a>. Copyright is held by the human institution only.</p>
+  <p>Zero PII: no student names, emails, IDs or grades were supplied, available or used. The team is identified by team name only. No analytics, cookies or tracking.</p>
+
+  <h2>Third-party libraries</h2>
+  <p>None. Plain HTML5, CSS3 and vanilla JavaScript (ES6), with no build step, CDN, web font or framework.</p>
+
+  <h2>Other possible simulations evaluated (not yet built)</h2>
+  <table>
+    <tr><th>Simulation</th><th>Engineering basis</th><th>Status and data needed</th></tr>
+    <tr><td>Spread footing sizer</td><td>A = P<sub>service</sub> / q<sub>allow</sub> (report Eq. 1, App. B); 100 kip (445 kN) at 3 ksf (144 kPa) gives 1.83 m (6 ft) square</td><td>Feasible; [DATA MISSING] geotechnical report and column grid</td></tr>
+    <tr><td>Stormwater runoff and storage</td><td>SCS curve number method, NOAA Atlas 14 2-, 10-, 100-yr storms, N.J.A.C. 7:8; surface vs underground vs hybrid; impervious 3.59 ha (8.87 ac) to 5.45 ha (13.46 ac)</td><td>Medium; [DATA MISSING] soils (HSG), curve numbers, drainage areas</td></tr>
+    <tr><td>Truck court and dock layout</td><td>WB-67 design vehicle (AASHTO 2018); court depth 54.9 m (180 ft) vs 36.6-39.6 m (120-130 ft) guidance</td><td>Medium; [DATA MISSING] CAD geometry</td></tr>
+  </table>
+
+  <h2>Source material and acknowledgments</h2>
+  <ul>
+    <li>Design Team Group 7, Fall 2026 proposal report (Drexel University), the primary source.</li>
+    <li>Public data and standards cited by the team; see the full list on <a href="methodology.html">Methodology &amp; Validation</a>.</li>
+    <li>Base map: USGS The National Map (public domain); elevation: USGS EPQS; road geometry: © OpenStreetMap contributors (ODbL).</li>
+  </ul>
+</main>
+
+<footer class="foot">
+  Concept &amp; Faculty Direction: Drexel University (Faculty Consultant) · Simulation Modeling, UI &amp; Code: Claude Code (claude-opus-5-5) ·
+  Code: <a href="LICENSE">MIT License on GitHub</a> · <a href="index.html">Welcome</a> · <a href="methodology.html">Methodology &amp; Validation</a> · <a href="credits.html">Credits &amp; Provenance</a>
+</footer>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology &amp; Validation - Hughes-7 Warehouse Phasing (Student Project, Not Reality)</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <span class="brand">Hughes-7 Warehouse Phasing</span>
+  <a href="index.html">Welcome</a>
+  <a href="simulator.html">Simulator</a>
+  <a href="methodology.html" aria-current="page">Methodology &amp; Validation</a>
+  <a href="credits.html">Credits &amp; Provenance</a>
+</nav>
+
+<main class="page">
+  <div class="notice" role="note"><strong>Undergraduate Student Project - NOT Reality.</strong> Academic exercise only. No PII was supplied, available or used.</div>
+  <h1>Methodology &amp; Validation</h1>
+  <p>Every formula and constant below is the one used in <code>sim.js</code>. The code keeps the report's internal units (SF, $/SF, KSF); the interface shows SI first with US customary in parentheses, using 1 m² = 10.7639 SF and 1 ft = 0.3048 m (exact).</p>
+
+  <h2>1. Financial phasing model</h2>
+  <h3>Alternatives</h3>
+  <table>
+    <tr><th>ID</th><th>Alternative</th><th>Phases (area, capital, year built)</th></tr>
+    <tr><td>Baseline</td><td>No-build</td><td>None: NPV = $0, the reference case</td></tr>
+    <tr><td>A</td><td>Phase 1 only</td><td>8,361 m² (90,000 SF), $13.70M, year 0</td></tr>
+    <tr><td>B</td><td>Full build now</td><td>33,445 m² (360,000 SF), $52.75M, year 0</td></tr>
+    <tr><td>C</td><td>Two-phase</td><td>Phase 1 as A, plus 25,084 m² (270,000 SF), $39.05M, in year Y (default 5)</td></tr>
+  </table>
+  <h3>Formulas</h3>
+  <div class="formula">NCF<sub>phase</sub> = Area × Rent × Occupancy − Area × O&amp;M  &nbsp;&nbsp;($/yr, from the year after the phase is built)</div>
+  <div class="formula">R<sub>t</sub> = Σ<sub>components</sub> Cost<sub>Table 13</sub> × (Area / 90,000 SF) × multiplier, at years Y<sub>built</sub> + k·cycle ≤ 60</div>
+  <div class="formula">NPV = Σ<sub>t=0…60</sub> (NCF<sub>t</sub> − R<sub>t</sub> − Capex<sub>t</sub>) / (1 + i)<sup>t</sup> &nbsp;&nbsp;(report Eq. 4, with capex placed in its year)</div>
+  <div class="formula">Simple payback: year at which Σ(NCF<sub>t</sub> − Capex<sub>t</sub>) turns ≥ 0, linearly interpolated (renewals excluded, as in report Eq. 3; for A this equals C<sub>0</sub> / NCF)</div>
+  <div class="formula">Discounted payback: year at which Σ(NCF<sub>t</sub> − R<sub>t</sub> − Capex<sub>t</sub>)/(1+i)<sup>t</sup> turns ≥ 0, linearly interpolated</div>
+  <div class="formula">Lifecycle cost (PV) = PV(Capex) + PV(Area × O&amp;M) + PV(R<sub>t</sub>)</div>
+  <div class="formula">Undiscounted ROI = (ΣNCF − ΣR − ΣCapex) / ΣCapex</div>
+  <div class="formula">Rent for a 10-yr payback: solved by bisection on Rent until the simple (or discounted) payback equals 10 yr</div>
+  <h3>Constants (report defaults)</h3>
+  <table>
+    <tr><th>Constant</th><th>Value</th><th>Source</th></tr>
+    <tr><td>Rent</td><td>148.54 $/m²·yr (13.80 $/SF·yr), triple-net</td><td>Report §4.7 (KBC Advisors 2026)</td></tr>
+    <tr><td>Occupancy</td><td>95 %</td><td>Report §4.7</td></tr>
+    <tr><td>Owner O&amp;M + admin</td><td>16.15 $/m²·yr (1.50 $/SF·yr) = ($90,000 + $45,000) / 90,000 SF</td><td>Report Table 12</td></tr>
+    <tr><td>Capital: Phase 1 / full / Phase 2</td><td>$13.70M / $52.75M / $39.05M</td><td>Report Tables 5 and 6</td></tr>
+    <tr><td>Renewals (Phase 1)</td><td>Dock $250k/15 yr; pavement $600k/20 yr; M/E $400k/20 yr; roof $900k/25 yr; slab $350k/30 yr; stormwater $200k/30 yr; total $6.90M over 60 yr</td><td>Report Table 13</td></tr>
+    <tr><td>Real discount rate; horizon</td><td>4 %; 60 yr; constant 2026 dollars</td><td>Report §4.7, App. D</td></tr>
+  </table>
+  <p><strong>Assumptions added by the simulator (not in the report):</strong> O&amp;M and renewal costs scale with floor area; Phase 2 renewal cycles start in its build year; Phase 2 earns rent from the following year. Land, financing, income tax and terminal value are excluded, as in the report.</p>
+
+  <h2>2. Traffic impact model</h2>
+  <div class="formula">Site trips = round(KSF × rate) &nbsp;&nbsp;(ITE LU 150 rates: daily 1.71, AM 0.17, PM 0.18 trips/KSF; trucks 0.60, 0.02, 0.03)</div>
+  <div class="formula">V<sub>no-build</sub> = round(V<sub>2023</sub> × (1 + g)<sup>n</sup> + V<sub>other</sub>) &nbsp;&nbsp;(report Eq. 2; n = analysis year − 2023)</div>
+  <div class="formula">Increase = Site peak trips / V<sub>no-build</sub>; heavy-vehicle proxy = (19 × (1+g)<sup>n</sup> + PM truck trips)</div>
+  <p>Constants: V<sub>2023</sub> = 107 veh/h AM and 353 veh/h PM (HCA 2024, Daniels Way, all entering); g = 1.00 %/yr on local roads; directional splits 77 % AM entering and 72 % PM exiting; 70 % north / 30 % south on US 130. Alternatives: A = 90 KSF in 2026; B = 360 KSF in 2026; C = 360 KSF in 2026 + Y. The report's "less than 100" peak-trip threshold is shown as written <span class="flag">[TEAM TO CONFIRM: source and exact NJDOT criterion]</span>.</p>
+
+  <h2>3. Reproduced report values</h2>
+  <p>Run in Node with report defaults (self-check, 2026-12-17).</p>
+  <table>
+    <tr><th>Quantity</th><th>Report (section)</th><th>Simulator</th><th>Difference</th></tr>
+    <tr><td>A: simple payback</td><td>13.1 yr (§4.7)</td><td>13.11 yr</td><td>0.0 %</td></tr>
+    <tr><td>A: discounted payback</td><td>20.2 yr (§4.7)</td><td>20.21 yr</td><td>0.0 %</td></tr>
+    <tr><td>A: 60-yr NPV</td><td>$8.21M (§4.7)</td><td>$8.211M</td><td>0.0 %</td></tr>
+    <tr><td>A: lifecycle cost (PV)</td><td>$18.48M (App. D)</td><td>$18.482M</td><td>0.0 %</td></tr>
+    <tr><td>A: undiscounted ROI</td><td>307.3 % (§4.7)</td><td>307.3 %</td><td>0.0 %</td></tr>
+    <tr><td>A: rent for 10-yr simple / discounted payback</td><td>$17.60 / $21.33 per SF (App. D)</td><td>$17.60 / $21.33 per SF (189.47 / 229.64 $/m²)</td><td>0.0 %</td></tr>
+    <tr><td>B: 60-yr NPV</td><td>$37.32M (Table 6)</td><td>$34.89M</td><td class="flag">−6.5 %</td></tr>
+    <tr><td>B: simple payback</td><td>12.4 yr (Table 6)</td><td>12.62 yr</td><td class="flag">+1.8 %</td></tr>
+    <tr><td>C: 60-yr NPV</td><td>$31.09M (Table 6)</td><td>$29.24M</td><td class="flag">−6.0 %</td></tr>
+    <tr><td>C: simple payback</td><td>16.3 yr (Table 6)</td><td>16.37 yr</td><td>+0.4 %</td></tr>
+    <tr><td>A: daily / truck trips</td><td>154 / 54 (Table 3)</td><td>154 / 54</td><td>0</td></tr>
+    <tr><td>A: AM increase (110 → 125 veh/h)</td><td>13.6 % (Table 4)</td><td>13.6 %</td><td>0</td></tr>
+    <tr><td>A: PM increase</td><td>4.4 %, no-build 363 (Table 4)</td><td>4.4 %, no-build 364</td><td>Report used HCA movement-rounded 363</td></tr>
+    <tr><td>A: PM heavy vehicles</td><td>19.6 → 22.6, +15.3 % (App. C)</td><td>19.6 → 22.6, +15.3 %</td><td>0</td></tr>
+  </table>
+  <p class="flag">Gap for B and C: the report does not give the Phase 2 operating cost, renewal or rent basis behind Table 6, so the simulator cannot reproduce it exactly. Its area-scaling assumption gives a lower NPV. [TEAM TO CONFIRM] the Table 6 basis.</p>
+
+  <h2>4. Source publications and standards</h2>
+  <ol>
+    <li>Design Team Group 7 (2026). Proposal report, 1200 John Galt Way phased warehouse, Fall 2026, Drexel University (primary source).</li>
+    <li>KBC Advisors. (2026). Greater Philadelphia industrial market update, Q3 2026, KBC Advisors.</li>
+    <li>Cushman &amp; Wakefield. (2026). 2026 Americas industrial construction cost guide, Cushman &amp; Wakefield, Chicago.</li>
+    <li>RSMeans. (2019). Square foot costs: warehouse model, Gordian, Rockland, MA.</li>
+    <li>ITE (Institute of Transportation Engineers). (2021). Trip generation manual, 11th Ed., ITE, Washington, DC.</li>
+    <li>HCA (Horner &amp; Canter Associates). (2024). Traffic impact study: 1200 John Galt Way proposed warehouse building, Florence Township, Burlington County, NJ, May 2024.</li>
+    <li>ASCE (American Society of Civil Engineers). (2022). Minimum design loads and associated criteria for buildings and other structures, ASCE/SEI 7-22, ASCE, Reston, VA.</li>
+    <li>NJDEP (New Jersey Department of Environmental Protection). (2023). Stormwater management rules, N.J.A.C. 7:8, NJDEP, Trenton, NJ.</li>
+    <li>Florence Township. (2026). Code of the Township of Florence, Chapter 91, Land Use, §§ 91-239 to 91-248, Florence Township, NJ.</li>
+    <li>AASHTO. (2018). A policy on geometric design of highways and streets, 7th Ed., AASHTO, Washington, DC.</li>
+    <li>NACTO; Prologis; Link Logistics; TxDOT; Iowa DOT; site plan Sheet 10.01: titles, years or editions <span class="flag">[TEAM TO CONFIRM]</span>, as flagged in the report.</li>
+    <li>Site location data used by this website: USGS The National Map, USGSTopo map service, and USGS Elevation Point Query Service (EPQS); OpenStreetMap road geometry for John Galt Way (© OpenStreetMap contributors, ODbL). The US Census Bureau geocoder returned no match for the address.</li>
+  </ol>
+
+  <h2>5. How to validate (student protocol)</h2>
+  <ol>
+    <li><strong>Field or empirical measurement:</strong> obtain current KBC/CoStar Burlington County rent and vacancy comps and a 24-hour classified count at Daniels Way; compare to the defaults.</li>
+    <li><strong>Cross-check in industry software:</strong> rebuild the 60-year cash flow in Excel (NPV, XNPV) and check trips in the ITE Trip Generation app or Synchro/HCS for intersection capacity.</li>
+    <li><strong>CAD and code-compliance check:</strong> confirm floor areas, Phase 2 parking (300 shown vs 360 required) and dock counts on the CAD; confirm the NJDOT threshold wording.</li>
+    <li><strong>Sensitivity and boundary testing:</strong> sweep rent, capex and discount rate to their slider limits; confirm the report's Table 14 payback grid (for example $11.0M at $13.80/SF gives 10.5 yr).</li>
+  </ol>
+
+  <h2>6. Future extensions</h2>
+  <table>
+    <tr><th>Extension</th><th>Feasibility</th><th>Teaching value</th></tr>
+    <tr><td>Phase 2 cost and rent basis matching Table 6</td><td>High once the team supplies the basis</td><td>High: closes the validation gap</td></tr>
+    <tr><td>Monte Carlo on rent, vacancy and capex</td><td>High</td><td>High: risk versus deterministic payback</td></tr>
+    <tr><td>Stormwater SCS curve number runoff for Phase 1 vs build-out (NOAA Atlas 14)</td><td>Medium: needs soils and drainage areas</td><td>High</td></tr>
+    <tr><td>Footing sizer with bearing-capacity slider</td><td>High</td><td>Medium</td></tr>
+    <tr><td>HCM unsignalized intersection delay at Daniels Way</td><td>Medium: needs turning movements</td><td>High</td></tr>
+  </table>
+</main>
+
+<footer class="foot">
+  Concept &amp; Faculty Direction: Drexel University (Faculty Consultant) · Simulation Modeling, UI &amp; Code: Claude Code (claude-opus-5-5) ·
+  Code: <a href="LICENSE">MIT License on GitHub</a> · <a href="index.html">Welcome</a> · <a href="methodology.html">Methodology &amp; Validation</a> · <a href="credits.html">Credits &amp; Provenance</a>
+</footer>
+</body>
+</html>

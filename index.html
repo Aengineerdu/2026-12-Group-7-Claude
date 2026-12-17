@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome - Hughes-7 Warehouse Phasing (Student Project, Not Reality)</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav class="nav" aria-label="Site">
+  <span class="brand">Hughes-7 Warehouse Phasing</span>
+  <a href="index.html" aria-current="page">Welcome</a>
+  <a href="simulator.html">Simulator</a>
+  <a href="methodology.html">Methodology &amp; Validation</a>
+  <a href="credits.html">Credits &amp; Provenance</a>
+</nav>
+
+<main class="page">
+  <div class="notice" role="note">
+    <strong>Undergraduate Student Project - NOT Reality.</strong>
+    This is an academic exercise, not an official project of, or affiliated with, any real owner, developer, township or agency.
+    No personally identifiable information (PII) was supplied, available or used.
+  </div>
+
+  <h1>Phased Warehouse at 1200 John Galt Way: Interactive Simulation</h1>
+  <p>Florence Township, Burlington County, New Jersey · Design Team Group 7 proposal, Fall 2026</p>
+
+  <div class="btn-row">
+    <a class="big-btn" href="simulator.html">Launch Interactive Simulator →</a>
+    <a href="methodology.html">Methodology &amp; Validation</a>
+    <a href="credits.html">Credits &amp; Provenance</a>
+  </div>
+
+  <h2>Site location</h2>
+  <div class="map-toggles" role="group" aria-label="Map layers">
+    <label><input type="checkbox" id="t-square" checked> 1 km square</label>
+    <label><input type="checkbox" id="t-pin" checked> Site pin</label>
+    <label><input type="checkbox" id="t-ann" checked> North arrow and scale</label>
+  </div>
+  <div class="map-wrap">
+    <svg viewBox="0 0 1200 1200" role="img" aria-labelledby="map-t">
+      <title id="map-t">USGS topographic map, about 1.2 km by 1.2 km, centred on the approximate project site, with a dashed 1.0 km square</title>
+      <image href="topo-map-1km.png" x="0" y="0" width="1200" height="1200"/>
+      <g id="g-square">
+        <rect x="100" y="100" width="1000" height="1000" fill="none" stroke="#b91c1c" stroke-width="4" stroke-dasharray="18 10"/>
+        <line x1="600" y1="88" x2="600" y2="112" stroke="#b91c1c" stroke-width="4"/>
+        <line x1="600" y1="1088" x2="600" y2="1112" stroke="#b91c1c" stroke-width="4"/>
+        <line x1="88" y1="600" x2="112" y2="600" stroke="#b91c1c" stroke-width="4"/>
+        <line x1="1088" y1="600" x2="1112" y2="600" stroke="#b91c1c" stroke-width="4"/>
+        <text x="108" y="132" font-size="26" fill="#b91c1c" font-weight="700">1.0 km × 1.0 km (0.62 mi × 0.62 mi)</text>
+      </g>
+      <g id="g-pin">
+        <path d="M600 600 l-18 -44 a22 22 0 1 1 36 0 z" fill="#b91c1c" stroke="#fff" stroke-width="3"/>
+        <circle cx="600" cy="540" r="8" fill="#fff"/>
+        <rect x="620" y="560" width="420" height="92" fill="#ffffff" opacity="0.9" rx="6"/>
+        <text x="632" y="592" font-size="24" fill="#111">40.1081° N, 74.8054° W (approx.)</text>
+        <text x="632" y="630" font-size="24" fill="#111">Elevation 9.1 m (29.8 ft)</text>
+      </g>
+      <g id="g-ann">
+        <g transform="translate(1110 1000)">
+          <circle r="44" fill="#fff" opacity="0.9"/>
+          <path d="M0 -36 L14 14 L0 4 L-14 14 Z" fill="#111"/>
+          <text y="34" text-anchor="middle" font-size="22" font-weight="700">N</text>
+        </g>
+        <rect x="100" y="1130" width="460" height="54" fill="#fff" opacity="0.9" rx="4"/>
+        <rect x="120" y="1140" width="100" height="10" fill="#111"/><rect x="220" y="1140" width="100" height="10" fill="#fff" stroke="#111"/>
+        <text x="120" y="1176" font-size="20">0</text><text x="306" y="1176" font-size="20">200 m (656 ft)</text>
+      </g>
+    </svg>
+  </div>
+  <p class="map-credit">Base map: USGS The National Map, USGSTopo, public domain. Pin placed from OpenStreetMap road geometry and the report's site plan because the US Census geocoder did not match this private-road address; <span class="flag">[TEAM TO CONFIRM]</span> exact parcel coordinates. Elevation: USGS EPQS at the pin. Map scale: 1 SVG unit = 1 m on the ground.</p>
+
+  <h2>What this simulation is</h2>
+  <p>An interactive model of two parts of the student proposal. The <strong>financial phasing</strong> tab runs a 60-year discounted cash flow for three development alternatives (A: Phase 1 only, 8,361 m² (90,000 SF); B: full 33,445 m² (360,000 SF) build now; C: two-phase, Phase 2 in year 5) against a no-build baseline. The <strong>traffic impact</strong> tab applies ITE trip rates to each alternative and reports the peak-hour increase at the Daniels Way intersection. Sliders change rent, occupancy, costs, discount rate, Phase 2 timing, floor area and background growth. A benchmark matrix compares all alternatives with adjustable stakeholder weights and exports to CSV.</p>
+
+  <h2>Its source</h2>
+  <p>The Fall 2026 proposal report of Design Team Group 7 (Drexel University), with the public standards and data it cites: ITE Trip Generation Manual 11th ed., the Horner &amp; Canter Associates 2024 traffic study, KBC Advisors and Cushman &amp; Wakefield market data, ASCE/SEI 7-22 and N.J.A.C. 7:8. See <a href="methodology.html">Methodology &amp; Validation</a>.</p>
+
+  <h2>Student project - not reality</h2>
+  <p>This is a proof of concept for teaching. It is not a stamped design, a permit submittal, an appraisal or investment advice. Costs and rents are conceptual allowances from the report. Results for Alternatives B and C use an area-scaling assumption that the report does not state, and they differ from the report's Table 6 (see the validation table).</p>
+
+  <h2>How it was created</h2>
+  <p>Built on 2026-12-17 in a faculty-directed session with Claude Code (model ID <code>claude-opus-5-5</code>). The faculty consultant chose the simulations, alternatives, criteria and weights; Claude Code drafted the model, the pages and the code, and checked them against the report.</p>
+
+  <h2>How it was published</h2>
+  <p>Static HTML, CSS and vanilla JavaScript with no external libraries, fonts or CDNs, intended for GitHub Pages (URL pending). Code is released under the <a href="LICENSE">MIT License</a>.</p>
+</main>
+
+<footer class="foot">
+  Concept &amp; Faculty Direction: Drexel University (Faculty Consultant) · Simulation Modeling, UI &amp; Code: Claude Code (claude-opus-5-5) ·
+  Code: <a href="LICENSE">MIT License on GitHub</a> · <a href="index.html">Welcome</a> · <a href="methodology.html">Methodology &amp; Validation</a> · <a href="credits.html">Credits &amp; Provenance</a>
+</footer>
+<script>
+  [['t-square','g-square'],['t-pin','g-pin'],['t-ann','g-ann']].forEach(function (p) {
+    document.getElementById(p[0]).addEventListener('change', function (e) {
+      document.getElementById(p[1]).style.display = e.target.checked ? '' : 'none';
+    });
+  });
+</script>
+</body>
+</html>

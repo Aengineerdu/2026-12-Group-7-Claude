@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulator - Hughes-7 Warehouse Phasing (Student Project, Not Reality)</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="sim">
+<nav class="nav" aria-label="Site">
+  <span class="brand">Hughes-7 Warehouse Phasing</span>
+  <a href="index.html">Welcome</a>
+  <a href="simulator.html" aria-current="page">Simulator</a>
+  <a href="methodology.html">Methodology &amp; Validation</a>
+  <a href="credits.html">Credits &amp; Provenance</a>
+</nav>
+
+<header class="sim-head">
+  <div>
+    <strong id="mode-title">Phasing financial model (60-yr DCF)</strong><br>
+    <span class="sub">Student Project Concept (Not Reality)</span>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Simulation">
+    <button class="mode-tab active" data-mode="fin" role="tab">Financial phasing</button>
+    <button class="mode-tab" data-mode="traf" role="tab">Traffic impact</button>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Alternative">
+    <button class="alt-tab" data-alt="base" role="tab">Baseline: No-build</button>
+    <button class="alt-tab active" data-alt="ph1" role="tab">A: Phase 1 only</button>
+    <button class="alt-tab" data-alt="full" role="tab">B: Full build now</button>
+    <button class="alt-tab" data-alt="two" role="tab">C: Two-phase</button>
+  </div>
+</header>
+
+<main class="sim-main">
+  <aside aria-label="Inputs">
+    <div id="controls"></div>
+    <div class="ctl-btns" style="padding:0 16px 16px">
+      <button id="reset" type="button">Reset to report values</button>
+      <button id="compare" type="button" class="primary">Compare All Alternatives</button>
+    </div>
+  </aside>
+  <section class="results" aria-live="polite">
+    <div class="kpis" id="kpis"></div>
+    <div id="viz" style="margin-top:12px"></div>
+    <div class="legend" id="legend"></div>
+    <div id="detail"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  Concept &amp; Faculty Direction: Drexel University (Faculty Consultant) · Simulation Modeling, UI &amp; Code: Claude Code (claude-opus-5-5) ·
+  Code: <a href="LICENSE">MIT License on GitHub</a> · <a href="index.html">Welcome</a> · <a href="methodology.html">Methodology &amp; Validation</a> · <a href="credits.html">Credits &amp; Provenance</a>
+</footer>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="cmp-h">
+  <div class="box">
+    <h2 id="cmp-h" style="margin-top:0">Compare All Alternatives</h2>
+    <p style="font-size:14px">Deterministic results at the current slider values. Scores normalize each criterion across Alternatives A-C (best = 1, worst = 0) and weight them; the no-build baseline is a reference and is not scored. Green = best, red = worst.</p>
+    <div id="weights"></div>
+    <div id="cmp-table"></div>
+    <div class="ctl-btns">
+      <button id="csv" type="button" class="primary">Export CSV</button>
+      <button id="close" type="button">Close</button>
+    </div>
+  </div>
+</div>
+<script src="sim.js"></script>
+</body>
+</html>

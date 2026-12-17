@@ -5,6 +5,7 @@
 ## Features
 - **Financial phasing tab:** 60-year discounted cash flow for a no-build baseline and three alternatives (A: Phase 1 only, 8,361 m² (90,000 SF); B: full 33,445 m² (360,000 SF) build now; C: two-phase). NPV, simple and discounted payback, lifecycle cost, ROI and the rent needed for a 10-year payback.
 - **Traffic impact tab:** ITE Land Use 150 trip generation and peak-hour increase at Daniels Way for each alternative.
+- **Stormwater tab:** TR-55 curve-number runoff, peak discharge and detention storage for the N.J.A.C. 7:8 peak-rate standard (current and projected 2-, 10-, 100-yr storms) for a no-BMP baseline and all-surface, all-underground and hybrid storage. Soil, drainage-area and storage-geometry inputs are flagged [DATA MISSING].
 - Sliders with SI units first (US customary in parentheses), report defaults shown, and a Reset to report values button.
 - Compare All Alternatives: weighted scoring with adjustable stakeholder weights, best/worst highlighting and CSV export.
 - Welcome page with a USGS topographic map and a 1 km square around the approximate site.

@@ -183,6 +183,97 @@ function trafficModel(alt, pIn) {
   };
 }
 
+/* ============================ STORMWATER MODEL ============================= */
+/* NRCS method per N.J.A.C. 7:8-5.7(a)1 via TR-55 (USDA NRCS 1986):
+ *  runoff equation (Fig. 2-1), graphical peak discharge (Exhibit 4-III, Table F-1),
+ *  detention storage estimate (Fig. 6-1, Table F-2). Peak-rate standard: N.J.A.C. 7:8-5.6(b)3,
+ *  post-construction peaks <= 50 / 75 / 80 % of pre-construction for the current AND projected
+ *  2-, 10-, 100-yr storms. Rainfall: NOAA Atlas 14 at the site x Burlington County factors
+ *  (N.J.A.C. 7:8-5.7(c) Table 5-5 current; (d) Table 5-6 projected).
+ * Alternatives (report §4.6, Fig. 4): base = no BMP; ph1 slot reused as A: all-surface
+ *  bioretention (B1-B3); full slot as B: all-underground (U1); two slot as C: hybrid (proposed).
+ */
+const SW = {
+  P24_ATLAS14: { 2: 3.33, 10: 5.04, 100: 8.34 },        // in, NOAA Atlas 14 PDS 24-hr at 40.1081 N, 74.8054 W (retrieved 2026-12-17)
+  FACTOR_CURRENT: { 2: 0.99, 10: 1.01, 100: 1.04 },     // N.J.A.C. 7:8-5.7 Table 5-5, Burlington
+  FACTOR_FUTURE: { 2: 1.17, 10: 1.18, 100: 1.32 },      // N.J.A.C. 7:8-5.7 Table 5-6, Burlington
+  PEAK_LIMIT: { 2: 0.50, 10: 0.75, 100: 0.80 },         // N.J.A.C. 7:8-5.6(b)3
+  IMPERV_AC: { ph1: 8.87, ult: 13.46 },                 // report §4.1 / §4.6 / Table 7 (plan takeoff)
+  CN_MEADOW: { A: 30, B: 58, C: 71, D: 78 },            // TR-55 Table 2-2c, meadow (pre-development)
+  CN_OPEN_GOOD: { A: 39, B: 61, C: 74, D: 80 },         // TR-55 Table 2-2a, open space good (post pervious)
+  CN_IMPERV: 98,                                         // TR-55 Table 2-2a, paved / roofs
+  // TR-55 Table F-1, Type III: [Ia/P, C0, C1, C2]
+  F1_III: [[0.10, 2.47317, -0.51848, -0.17083], [0.30, 2.39628, -0.51202, -0.13245],
+           [0.35, 2.35477, -0.49735, -0.11985], [0.40, 2.30726, -0.46541, -0.11094],
+           [0.45, 2.24876, -0.41314, -0.11508], [0.50, 2.17772, -0.36803, -0.09525]],
+  F2_III: [0.682, -1.43, 1.64, -0.804],                 // TR-55 Table F-2, Types II and III
+  AC_PER_MI2: 640, CF_PER_ACFT: 43560, M3_PER_CF: 0.0283168, M_PER_IN: 0.0254, HA_PER_AC: 0.404686, M3S_PER_CFS: 0.0283168
+};
+const STORM_DEFAULTS = {
+  phase: 'ph1', hsg: 'B', impShare: 0.70, tcPre: 0.50, tcPost: 0.20,
+  surfShare: 0.60, pondDepthFt: 2.0, ugHeightFt: 4.0, ugRatio: 0.60, storm: 10, regime: 'future'
+};
+const STORM_ALT_SHARE = { base: null, ph1: 1.0, full: 0.0 };   // surface share; 'two' uses slider
+
+function runoffIn(P, CN) {                               // TR-55 Fig. 2-1
+  const S = 1000 / CN - 10, Ia = 0.2 * S;
+  return P <= Ia ? 0 : Math.pow(P - Ia, 2) / (P + 0.8 * S);
+}
+function unitPeakIII(TcHr, IaP) {                         // TR-55 Exhibit 4-III via Table F-1, csm/in
+  const tc = Math.min(10, Math.max(0.1, TcHr));
+  const r = Math.min(0.50, Math.max(0.10, IaP));
+  const T = SW.F1_III;
+  let k = 0; while (k < T.length - 2 && r > T[k + 1][0]) k++;
+  const qu = row => Math.pow(10, row[1] + row[2] * Math.log10(tc) + row[3] * Math.pow(Math.log10(tc), 2));
+  const a = T[k], b = T[k + 1], f = (r - a[0]) / (b[0] - a[0]);
+  return qu(a) + f * (qu(b) - qu(a));                     // linear interpolation between Ia/P rows
+}
+function peakCfs(P, CN, TcHr, areaAc) {
+  const Q = runoffIn(P, CN), S = 1000 / CN - 10;
+  return { Q, qp: unitPeakIII(TcHr, 0.2 * S / P) * (areaAc / SW.AC_PER_MI2) * Q, IaP: 0.2 * S / P };
+}
+function storageRatio(qoqi) {                             // TR-55 Fig. 6-1, Vs/Vr
+  if (qoqi >= 1) return 0;
+  const x = Math.max(0, qoqi), c = SW.F2_III;
+  return Math.max(0, c[0] + c[1] * x + c[2] * x * x + c[3] * x * x * x);
+}
+
+function stormModel(alt, pIn) {
+  const p = Object.assign({}, STORM_DEFAULTS, pIn || {});
+  const imp = SW.IMPERV_AC[p.phase], area = imp / p.impShare, perv = area - imp;
+  const cnPre = SW.CN_MEADOW[p.hsg];
+  const cnPost = (imp * SW.CN_IMPERV + perv * SW.CN_OPEN_GOOD[p.hsg]) / area;   // area-weighted (TR-55 Fig. 2-3 equivalent)
+  const cases = [];
+  for (const regime of ['current', 'future']) for (const yr of [2, 10, 100]) {
+    const P = SW.P24_ATLAS14[yr] * (regime === 'current' ? SW.FACTOR_CURRENT[yr] : SW.FACTOR_FUTURE[yr]);
+    const pre = peakCfs(P, cnPre, p.tcPre, area), post = peakCfs(P, cnPost, p.tcPost, area);
+    const allow = SW.PEAK_LIMIT[yr] * pre.qp;
+    const ratio = post.qp > 0 ? allow / post.qp : 1;
+    const VrAcft = post.Q * (area / SW.AC_PER_MI2) * 53.33;                  // TR-55 Worksheet 6a
+    const VsAcft = VrAcft * storageRatio(ratio);
+    cases.push({ regime, yr, P, Qpre: pre.Q, Qpost: post.Q, qpPre: pre.qp, qpPost: post.qp, allow, ratio, VsAcft,
+                 ratioInRange: ratio >= 0.1 && ratio <= 0.8 });
+  }
+  const gov = cases.reduce((m, c) => (c.VsAcft > m.VsAcft ? c : m), cases[0]);
+  const VsCf = gov.VsAcft * SW.CF_PER_ACFT;
+  const share = alt === 'base' ? null : (alt === 'two' ? p.surfShare : STORM_ALT_SHARE[alt]);
+  const provided = alt === 'base' ? 0 : VsCf;
+  const surfCf = share === null ? 0 : VsCf * share, ugCf = share === null ? 0 : VsCf * (1 - share);
+  const surfAreaSf = surfCf / p.pondDepthFt;                                // storage footprint at ponding depth
+  const ugAreaSf = ugCf / (p.ugHeightFt * p.ugRatio);                       // chamber footprint
+  const sel = cases.find(c => c.regime === p.regime && c.yr === p.storm);
+  const outflow = c => (alt === 'base' ? c.qpPost : Math.min(c.qpPost, c.allow));
+  const compliant = alt !== 'base' && provided >= VsCf;
+  const qwQ = runoffIn(1.25, SW.CN_IMPERV);                                 // N.J.A.C. 7:8-5.5 water quality storm, 1.25 in / 2 hr
+  return {
+    alt, areaAc: area, impAc: imp, cnPre, cnPost, cases, gov, sel, VsCf, surfShare: share,
+    surfCf, ugCf, surfAreaSf, ugAreaSf, surfAreaAc: surfAreaSf / SW.CF_PER_ACFT,
+    outflowSel: outflow(sel), compliant,
+    wqVolCf: qwQ / 12 * imp * SW.CF_PER_ACFT,
+    allInRange: cases.every(c => c.ratioInRange || c.VsAcft === 0)
+  };
+}
+
 const ALTS = [
   { id: 'base', name: 'Baseline: No-build', color: '#6b7280' },
   { id: 'ph1',  name: 'A: Phase 1 only',     color: '#1d4ed8' },
@@ -198,7 +289,8 @@ const REPORT = {
 };
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { C, FIN_DEFAULTS, TRAF_DEFAULTS, finModel, trafficModel, rentForPayback, ALTS, REPORT };
+  module.exports = { C, FIN_DEFAULTS, TRAF_DEFAULTS, finModel, trafficModel, rentForPayback, ALTS, REPORT,
+    SW, STORM_DEFAULTS, stormModel, runoffIn, unitPeakIII, storageRatio };
 }
 
 /* ================================== UI ===================================== */
@@ -209,7 +301,13 @@ if (typeof document !== 'undefined') {
   const fmtP = v => (v === null || !isFinite(v)) ? 'n/a' : (v * 100).toFixed(1) + '%';
   const rentSI = r => (r * C.SF_PER_M2).toFixed(2);
 
-  const state = { mode: 'fin', alt: 'ph1', fin: Object.assign({}, FIN_DEFAULTS), traf: Object.assign({}, TRAF_DEFAULTS) };
+  const state = { mode: 'fin', alt: 'ph1', fin: Object.assign({}, FIN_DEFAULTS), traf: Object.assign({}, TRAF_DEFAULTS), storm: Object.assign({}, STORM_DEFAULTS) };
+  const DEFAULTS = { fin: FIN_DEFAULTS, traf: TRAF_DEFAULTS, storm: STORM_DEFAULTS };
+  const STORM_NAMES = { base: 'Baseline: No BMP', ph1: 'A: All-surface (B1-B3)', full: 'B: All-underground (U1)', two: 'C: Hybrid (proposed)' };
+  const altName = id => state.mode === 'storm' ? STORM_NAMES[id] : ALTS.find(a => a.id === id).name;
+  const fmtVol = cf => `${Math.round(cf * SW.M3_PER_CF).toLocaleString()} m³ (${Math.round(cf).toLocaleString()} ft³)`;
+  const fmtA = sf => `${(sf / C.SF_PER_M2 / 10000).toFixed(2)} ha (${(sf / SW.CF_PER_ACFT).toFixed(2)} ac)`;
+  const fmtQ = cfs => `${(cfs * SW.M3S_PER_CFS).toFixed(2)} m³/s (${cfs.toFixed(1)} cfs)`;
 
   /* Slider definitions: internal value, SI-first label. */
   const FIN_SLIDERS = [
@@ -237,23 +335,45 @@ if (typeof document !== 'undefined') {
     { key: 'vOtherPM', min: 0, max: 100, step: 1, label: 'Other approved development, PM', show: v => `${v} veh/h` }
   ];
 
+  const ft2m = v => (v * C.M_PER_FT).toFixed(2);
+  const STORM_SLIDERS = [
+    { key: 'phase', type: 'select', label: 'Development phase', opts: [['ph1', 'Phase 1: 3.59 ha (8.87 ac) impervious'], ['ult', 'Ultimate: 5.45 ha (13.46 ac) impervious']],
+      show: v => v === 'ph1' ? 'Phase 1' : 'Ultimate', src: 'report' },
+    { key: 'regime', type: 'select', label: 'Rainfall shown in chart', opts: [['current', 'Current (Atlas 14 × Table 5-5)'], ['future', 'Projected 2050-2099 (Atlas 14 × Table 5-6)']],
+      show: v => v === 'current' ? 'current' : 'projected', src: 'rule' },
+    { key: 'storm', type: 'select', label: 'Design storm shown', opts: [['2', '2-yr, 24-hr'], ['10', '10-yr, 24-hr'], ['100', '100-yr, 24-hr']],
+      show: v => v + '-yr', num: true, src: 'rule' },
+    { key: 'hsg', type: 'select', label: 'Hydrologic soil group [DATA MISSING]', opts: [['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']],
+      show: v => 'HSG ' + v, src: 'assumed' },
+    { key: 'impShare', min: 0.4, max: 0.95, step: 0.01, label: 'Impervious share of developed drainage area [DATA MISSING]',
+      show: v => `${(v * 100).toFixed(0)} %`, src: 'assumed' },
+    { key: 'tcPre', min: 0.1, max: 2, step: 0.05, label: 'Tc pre-development [DATA MISSING]', show: v => `${(v * 60).toFixed(0)} min`, src: 'assumed' },
+    { key: 'tcPost', min: 0.1, max: 1, step: 0.05, label: 'Tc post-development [DATA MISSING]', show: v => `${(v * 60).toFixed(0)} min`, src: 'assumed' },
+    { key: 'surfShare', min: 0, max: 1, step: 0.05, label: 'Surface share of storage (Alt C)', show: v => `${(v * 100).toFixed(0)} % surface / ${(100 - v * 100).toFixed(0)} % underground`, src: 'assumed' },
+    { key: 'pondDepthFt', min: 0.5, max: 4, step: 0.25, label: 'Surface ponding depth [DATA MISSING]', show: v => `${ft2m(v)} m (${v.toFixed(2)} ft)`, src: 'assumed' },
+    { key: 'ugHeightFt', min: 2, max: 8, step: 0.25, label: 'Underground chamber height [DATA MISSING]', show: v => `${ft2m(v)} m (${v.toFixed(2)} ft)`, src: 'assumed' },
+    { key: 'ugRatio', min: 0.3, max: 0.95, step: 0.05, label: 'Underground storage ratio (void) [DATA MISSING]', show: v => v.toFixed(2), src: 'assumed' }
+  ];
+  const SLIDERS = { fin: FIN_SLIDERS, traf: TRAF_SLIDERS, storm: STORM_SLIDERS };
+
   function buildSliders() {
     const box = $('controls'); box.innerHTML = '';
-    const defs = state.mode === 'fin' ? FIN_SLIDERS : TRAF_SLIDERS;
-    const vals = state.mode === 'fin' ? state.fin : state.traf;
-    const dflt = state.mode === 'fin' ? FIN_DEFAULTS : TRAF_DEFAULTS;
+    const defs = SLIDERS[state.mode], vals = state[state.mode], dflt = DEFAULTS[state.mode];
     defs.forEach(d => {
       const wrap = document.createElement('div'); wrap.className = 'ctl';
       const id = 'in-' + d.key;
-      wrap.innerHTML = `<label for="${id}">${d.label}<span class="val" id="v-${d.key}"></span></label>
-        <input type="range" id="${id}" min="${d.min}" max="${d.max}" step="${d.step}">
-        <div class="dflt">Report value: ${d.show(dflt[d.key])}</div>`;
+      const lab = d.src === 'assumed' ? 'Simulator default (not in report)' : d.src === 'rule' ? 'Default' : 'Report value';
+      wrap.innerHTML = `<label for="${id}">${d.label}<span class="val" id="v-${d.key}"></span></label>` +
+        (d.type === 'select'
+          ? `<select id="${id}">${d.opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`
+          : `<input type="range" id="${id}" min="${d.min}" max="${d.max}" step="${d.step}">`) +
+        `<div class="dflt">${lab}: ${d.show(dflt[d.key])}</div>`;
       box.appendChild(wrap);
-      const inp = wrap.querySelector('input');
+      const inp = wrap.querySelector('input, select');
       inp.value = vals[d.key];
       $('v-' + d.key).textContent = d.show(vals[d.key]);
-      inp.addEventListener('input', () => {
-        vals[d.key] = parseFloat(inp.value);
+      inp.addEventListener(d.type === 'select' ? 'change' : 'input', () => {
+        vals[d.key] = d.type === 'select' ? (d.num ? parseInt(inp.value, 10) : inp.value) : parseFloat(inp.value);
         $('v-' + d.key).textContent = d.show(vals[d.key]);
         render();
       });
@@ -358,11 +478,61 @@ if (typeof document !== 'undefined') {
     $('legend').innerHTML = '<span><i style="background:#9ca3af"></i>No-build</span><span><i style="background:#1d4ed8"></i>AM build</span><span><i style="background:#b45309"></i>PM build</span><span><i class="dash"></i>Ultimate footprint</span>';
   }
 
+  function renderStorm() {
+    const p = state.storm, alt = state.alt, m = stormModel(alt, p), s = m.sel;
+    const regimeTxt = p.regime === 'current' ? 'current' : 'projected 2050-2099';
+    $('kpis').innerHTML =
+      kpi(`Peak outflow, ${p.storm}-yr ${regimeTxt}`, fmtQ(m.outflowSel), `limit ${fmtQ(s.allow)} (${SW.PEAK_LIMIT[p.storm] * 100}% of pre)`, m.outflowSel <= s.allow + 1e-9 ? 'good' : 'bad') +
+      kpi('N.J.A.C. 7:8-5.6(b)3', m.compliant ? 'Meets all 6 storms' : 'Fails', alt === 'base' ? 'no storage provided' : 'storage sized to the governing storm', m.compliant ? 'good' : 'bad') +
+      kpi('Governing storage', fmtVol(m.VsCf), `${m.gov.yr}-yr ${m.gov.regime === 'current' ? 'current' : 'projected'} storm`) +
+      kpi('Surface land used', alt === 'base' ? '0' : fmtA(m.surfAreaSf), 'storage footprint at ponding depth') +
+      kpi('Underground footprint', alt === 'base' ? '0' : fmtA(m.ugAreaSf), 'under pavement (U1)');
+    const rows = [
+      ['Developed drainage area', `${(m.areaAc * SW.HA_PER_AC).toFixed(2)} ha (${m.areaAc.toFixed(2)} ac); impervious ${(m.impAc * SW.HA_PER_AC).toFixed(2)} ha (${m.impAc.toFixed(2)} ac)`],
+      ['Curve numbers', `pre ${m.cnPre} (meadow), post ${m.cnPost.toFixed(1)} (composite)`],
+      ['Water quality storm runoff (1.25 in / 2 hr)', `${fmtVol(m.wqVolCf)} from impervious area`],
+      ['Storage split', alt === 'base' ? 'none' : `surface ${fmtVol(m.surfCf)}; underground ${fmtVol(m.ugCf)}`]
+    ];
+    let html = '<table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>' + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') + '</tbody></table>';
+    html += '<table style="margin-top:10px"><thead><tr><th>Storm</th><th>P, mm (in)</th><th>Pre peak</th><th>Post peak, no BMP</th><th>Allowed</th><th>Storage needed</th></tr></thead><tbody>' +
+      m.cases.map(c => `<tr${c === m.gov ? ' style="font-weight:700"' : ''}><td>${c.yr}-yr ${c.regime === 'current' ? 'current' : 'projected'}</td><td>${(c.P * 25.4).toFixed(0)} (${c.P.toFixed(2)})</td><td>${fmtQ(c.qpPre)}</td><td>${fmtQ(c.qpPost)}</td><td>${fmtQ(c.allow)}</td><td>${fmtVol(c.VsAcft * SW.CF_PER_ACFT)}${c.ratioInRange ? '' : ' <span class="flag" title="qo/qi outside TR-55 Fig. 6-1 range 0.1-0.8">*</span>'}</td></tr>`).join('') +
+      '</tbody></table><p class="dflt">Bold = governing storm. * qo/qi outside the 0.1-0.8 range of TR-55 Fig. 6-1: confirm by routing in HydroCAD or HEC-HMS.</p>';
+    $('detail').innerHTML = html;
+    drawStormChart(m, p);
+  }
+
+  function drawStormChart(m, p) {
+    const W = 760, H = 360, T = 24, B = 54;
+    const cs = m.cases.filter(c => c.regime === p.regime);
+    const max = Math.max(...cs.map(c => c.qpPost)) * 1.1;
+    const bh = v => (H - T - B) * v / max;
+    const cols = [['Pre', 'qpPre', '#047857'], ['Post, no BMP', 'qpPost', '#b91c1c'], ['Allowed', 'allow', '#f59e0b'], ['With BMP', null, '#1d4ed8']];
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Peak discharges by design storm and stormwater storage footprint">`;
+    cs.forEach((c, g) => cols.forEach((col, k) => {
+      const v = col[1] ? c[col[1]] : (state.alt === 'base' ? c.qpPost : Math.min(c.qpPost, c.allow));
+      const x = 30 + g * 150 + k * 32, h = bh(v);
+      svg += `<rect x="${x}" y="${H - B - h}" width="28" height="${h}" fill="${col[2]}"><title>${c.yr}-yr ${col[0]}: ${fmtQ(v)}</title></rect>`;
+      if (k === 0) svg += `<text x="${x + 62}" y="${H - B + 16}" class="ax" text-anchor="middle">${c.yr}-yr, ${(c.P * 25.4).toFixed(0)} mm</text>`;
+    }));
+    svg += `<text x="230" y="${H - 22}" class="ax" text-anchor="middle">Peak discharge by 24-hr storm (${p.regime === 'current' ? 'current' : 'projected'} rainfall); max ${fmtQ(max / 1.1)}</text>`;
+    // Footprints to scale vs the Phase 1 building (91.4 m square)
+    const s = 0.55, ox = 500, oy = 30;
+    const sq = (sf, col, dash, label, y) => { const side = Math.sqrt(sf) * C.M_PER_FT * s;
+      return `<rect x="${ox}" y="${y}" width="${side}" height="${side}" fill="${dash ? 'none' : col}" stroke="${col}" ${dash ? 'stroke-dasharray="6 4"' : ''} opacity="0.85"/><text x="${ox + side + 6}" y="${y + 14}" class="ax">${label}</text>`; };
+    svg += sq(C.AREA_PH1_SF, '#374151', true, 'Phase 1 building', oy);
+    let y = oy + 91.44 * s + 12;
+    if (m.surfAreaSf > 0) { svg += sq(m.surfAreaSf, '#047857', false, 'Surface storage', y); y += Math.sqrt(m.surfAreaSf) * C.M_PER_FT * s + 10; }
+    if (m.ugAreaSf > 0) { svg += sq(m.ugAreaSf, '#1d4ed8', false, 'Underground', y); y += Math.sqrt(m.ugAreaSf) * C.M_PER_FT * s + 10; }
+    svg += `<line x1="${ox}" x2="${ox + 50 * s}" y1="${H - 20}" y2="${H - 20}" stroke="#111" stroke-width="2"/><text x="${ox + 50 * s + 6}" y="${H - 16}" class="ax">50 m (164 ft); footprints to scale</text></svg>`;
+    $('viz').innerHTML = svg;
+    $('legend').innerHTML = cols.map(c => `<span><i style="background:${c[2]}"></i>${c[0]}</span>`).join('') + '<span><i class="dash"></i>Phase 1 building</span>';
+  }
+
   function render() {
-    document.querySelectorAll('.alt-tab').forEach(b => b.classList.toggle('active', b.dataset.alt === state.alt));
+    document.querySelectorAll('.alt-tab').forEach(b => { b.classList.toggle('active', b.dataset.alt === state.alt); b.textContent = altName(b.dataset.alt); });
     document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
-    $('mode-title').textContent = state.mode === 'fin' ? 'Phasing financial model (60-yr DCF)' : 'Trip generation and Daniels Way impact';
-    state.mode === 'fin' ? renderFin() : renderTraf();
+    $('mode-title').textContent = { fin: 'Phasing financial model (60-yr DCF)', traf: 'Trip generation and Daniels Way impact', storm: 'N.J.A.C. 7:8 stormwater peak-rate control (TR-55)' }[state.mode];
+    ({ fin: renderFin, traf: renderTraf, storm: renderStorm })[state.mode]();
   }
 
   /* ------------------------- Compare modal + CSV --------------------------- */
@@ -378,11 +548,24 @@ if (typeof document !== 'undefined') {
     { key: 'amInc', label: 'AM increase (%)', w: 25, better: 'low', fmt: v => (v * 100).toFixed(1) },
     { key: 'pmInc', label: 'PM increase (%)', w: 25, better: 'low', fmt: v => (v * 100).toFixed(1) }
   ];
+  const STORM_CRIT = [
+    { key: 'compliance', label: 'Meets 7:8 peak rates (1/0)', w: 40, better: 'high', fmt: v => String(v) },
+    { key: 'surfAreaAc', label: 'Surface land used (ha)', w: 25, better: 'low', fmt: v => (v * SW.HA_PER_AC).toFixed(2) },
+    { key: 'ugAreaHa', label: 'Underground footprint (ha)', w: 20, better: 'low', fmt: v => v.toFixed(2) },
+    { key: 'surfShare', label: 'Surface share (treatment and recharge proxy)', w: 15, better: 'high', fmt: v => v === null ? '0' : v.toFixed(2) }
+  ];
+  const CRIT = () => ({ fin: FIN_CRIT, traf: TRAF_CRIT, storm: STORM_CRIT })[state.mode];
+  const modelFor = id => {
+    if (state.mode === 'fin') return finModel(id, state.fin);
+    if (state.mode === 'traf') return trafficModel(id, state.traf);
+    const m = stormModel(id, state.storm);
+    return Object.assign(m, { compliance: m.compliant ? 1 : 0, ugAreaHa: m.ugAreaSf / C.SF_PER_M2 / 10000, surfShare: m.surfShare === null ? 0 : m.surfShare });
+  };
   let weights = {};
 
   function compareData() {
-    const crit = state.mode === 'fin' ? FIN_CRIT : TRAF_CRIT;
-    const res = ALTS.map(a => ({ a, m: state.mode === 'fin' ? finModel(a.id, state.fin) : trafficModel(a.id, state.traf) }));
+    const crit = CRIT();
+    const res = ALTS.map(a => ({ a: { id: a.id, name: altName(a.id) }, m: modelFor(a.id) }));
     const scored = res.filter(r => r.a.id !== 'base');
     const wsum = crit.reduce((s, c) => s + (weights[c.key] || 0), 0);
     scored.forEach(r => {
@@ -428,17 +611,17 @@ if (typeof document !== 'undefined') {
     res.forEach(r => lines.push([`"${r.a.name}"`, ...crit.map(c => r.a.id === 'base' && state.mode === 'fin' ? '' : c.fmt(r.m[c.key])), r.score == null ? '' : r.score.toFixed(1)].join(',')));
     const blob = new Blob(['# Student Project Concept (Not Reality) - Hughes-7 Warehouse\n' + lines.join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `hughes7-${state.mode === 'fin' ? 'financial' : 'traffic'}-comparison.csv`; a.click();
+    a.download = `hughes7-${{ fin: 'financial', traf: 'traffic', storm: 'stormwater' }[state.mode]}-comparison.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  function resetWeights() { weights = {}; (state.mode === 'fin' ? FIN_CRIT : TRAF_CRIT).forEach(c => weights[c.key] = c.w); }
+  function resetWeights() { weights = {}; CRIT().forEach(c => weights[c.key] = c.w); }
 
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.alt-tab').forEach(b => b.addEventListener('click', () => { state.alt = b.dataset.alt; render(); }));
     document.querySelectorAll('.mode-tab').forEach(b => b.addEventListener('click', () => { state.mode = b.dataset.mode; buildSliders(); render(); }));
     $('reset').addEventListener('click', () => {
-      if (state.mode === 'fin') state.fin = Object.assign({}, FIN_DEFAULTS); else state.traf = Object.assign({}, TRAF_DEFAULTS);
+      state[state.mode] = Object.assign({}, DEFAULTS[state.mode]);
       buildSliders(); render();
     });
     $('compare').addEventListener('click', () => { resetWeights(); renderCompare(); $('modal').hidden = false; $('close').focus(); });

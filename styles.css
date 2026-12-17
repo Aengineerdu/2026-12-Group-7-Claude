@@ -53,7 +53,8 @@ body.sim { height: 100vh; overflow: hidden; display: grid; grid-template-rows: a
 .ctl { margin-bottom: 14px; }
 .ctl label { display: flex; flex-direction: column; font-weight: 600; font-size: 14px; }
 .ctl .val { font-weight: 400; color: var(--accent); }
-.ctl input[type=range] { width: 100%; }
+.ctl input[type=range], .ctl select { width: 100%; }
+.ctl select { margin: 4px 0; padding: 4px; font-size: 14px; }
 .ctl .dflt { font-size: 12px; color: var(--muted); }
 .ctl-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .ctl-btns button, .modal button { border: 1px solid var(--accent); background: #fff; color: var(--accent); padding: 7px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; }
